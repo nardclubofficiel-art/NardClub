@@ -26,7 +26,12 @@
 .nacard .naguest{margin-top:12px;background:none;border:0;color:var(--mut,#9aa59f);text-decoration:underline;text-underline-offset:4px;font:inherit;font-size:14px;cursor:pointer}
 .nacard .nalegal{font-size:12px;margin:14px 0 0}
 .nacc h3{margin:0 0 6px}.nacc .nacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.nacc .nacts button{min-height:42px;padding:0 14px}.nacc .nacts .danger{color:#f0a39b}.nacc .nasmall{font-size:13px;margin:12px 0 0}.nacc a{color:#e6c77c}
-.natoast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;max-width:min(92vw,460px);background:#18221e;border:1px solid rgba(217,184,110,.3);color:#f4e8c9;padding:12px 16px;border-radius:14px;font-size:14.5px;box-shadow:0 12px 40px rgba(0,0,0,.5)}`;
+.natoast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;max-width:min(92vw,460px);background:#18221e;border:1px solid rgba(217,184,110,.3);color:#f4e8c9;padding:12px 16px;border-radius:14px;font-size:14.5px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.ninst{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 12px 12px 14px;border:1px solid rgba(217,184,110,.3);border-radius:16px;background:linear-gradient(90deg,rgba(15,110,112,.22),rgba(217,184,110,.08))}
+.ninst img{width:46px;height:46px;border-radius:11px;flex:none}
+.ninst .t{flex:1;min-width:0}.ninst .t b{display:block;color:#f4e8c9;font-size:15px}.ninst .t span{display:block;color:var(--mut,#9aa59f);font-size:13px;line-height:1.35}
+.ninst .go{flex:none;min-height:40px;padding:0 16px}.ninst .x{flex:none;width:32px;height:32px;border:0;background:none;color:var(--mut,#9aa59f);font-size:22px;cursor:pointer}
+.nacard ol{text-align:left;margin:4px 0 14px;padding-left:22px;color:#d6d0bf;line-height:1.55}.nacard ol li{margin:6px 0}`;
   let overlay, nameBox, delBox, toastEl;
   function mount(){
     if (overlay) return;
@@ -70,14 +75,48 @@
     toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true }, 4200);
   }
   function accountHTML(){
-    const legal = '<p class="nasmall"><a href="legal.html" target="_blank" rel="noopener">Mentions légales, confidentialité et conditions</a></p>';
+    const legal = (isStandalone() ? '' : '<p class="nasmall"><a href="#" id="accinst">Installer l’appli sur cet appareil</a></p>') + '<p class="nasmall"><a href="legal.html" target="_blank" rel="noopener">Mentions légales, confidentialité et conditions</a></p>';
     if (N.user) return `<div class="card nacc" style="margin-top:16px"><h3>Mon compte</h3><p class="mut" style="margin:0">Connecté en tant que <b>${esc(N.name || 'Joueur')}</b>${N.user.email ? ' · ' + esc(N.user.email) : ''}</p><div class="nacts"><button id="accname">Changer de nom</button><button id="accout">Se déconnecter</button><button id="accdel" class="danger">Supprimer mon compte</button></div>${legal}</div>`;
     return `<div class="card nacc" style="margin-top:16px"><h3>Compte</h3><p class="mut" style="margin:0">Tu joues sans compte : tes parties contre l’IA restent sur cet appareil.</p><div class="nacts"><button class="pri" id="accin">Se connecter ou créer un compte</button></div>${legal}</div>`;
   }
   N.accountHTML = accountHTML;
   const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f };
-  N.bindAccount = () => { on('accin', () => N.login()); on('accout', () => N.logout()); on('accname', () => N.askName(N.name, true)); on('accdel', () => N.confirmDelete()) };
+  N.bindAccount = () => { on('accinst', e => { e.preventDefault(); N.install() }); on('accin', () => N.login()); on('accout', () => N.logout()); on('accname', () => N.askName(N.name, true)); on('accdel', () => N.confirmDelete()) };
 
+
+  /* ---------- installer l'appli (écran d'accueil) ---------- */
+  let installEvt = null;
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isMobile = isIOS || /android/i.test(navigator.userAgent);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall() });
+  addEventListener('appinstalled', () => { installEvt = null; const b = document.getElementById('ninst'); if (b) b.remove(); toast('Nard Club est installé sur ton écran d’accueil.') });
+  function installHelp(){
+    mount(); let box = document.getElementById('ninsthelp');
+    if (!box){ box = document.createElement('div'); box.className = 'nauth'; box.id = 'ninsthelp'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); document.body.appendChild(box) }
+    const steps = isIOS
+      ? '<ol><li>Touche le bouton <b>Partager</b> de ton navigateur (le carré avec une flèche vers le haut).</li><li>Fais défiler et touche <b>Sur l’écran d’accueil</b>.</li><li>Touche <b>Ajouter</b> : l’icône Nard Club apparaît avec tes autres applis.</li></ol>'
+      : '<ol><li>Ouvre le <b>menu</b> de ton navigateur (les trois points ⋮).</li><li>Touche <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</li><li>Confirme : l’icône Nard Club apparaît avec tes autres applis.</li></ol>';
+    box.innerHTML = `<div class="nacard"><button class="nax" aria-label="Fermer">×</button>${STAR}<h2>Installer Nard Club</h2><p>En trois gestes, Nard Club s’ouvre comme une appli : en plein écran, depuis ton écran d’accueil.</p>${steps}<button class="nab pri" type="button">J’ai compris</button></div>`;
+    box.hidden = false; box.querySelectorAll('.nax,.nab').forEach(b => b.onclick = () => { box.hidden = true });
+  }
+  N.install = async () => {
+    if (installEvt){ installEvt.prompt(); try { await installEvt.userChoice } catch (e) {} installEvt = null; return }
+    installHelp();
+  };
+  function showInstall(){
+    if (isStandalone()) return;
+    let hidden = false; try { hidden = localStorage.getItem('nard.installHide') === '1' } catch (e) {}
+    if (hidden || !(installEvt || isMobile)) return;
+    const host = document.getElementById('v-jouer'); if (!host || document.getElementById('ninst')) return;
+    mount();
+    const b = document.createElement('div'); b.className = 'ninst'; b.id = 'ninst';
+    b.innerHTML = '<img src="icons/icon-192.png" alt=""><div class="t"><b>Nard Club sur ton téléphone</b><span>Plein écran, sur ton écran d’accueil, même hors connexion.</span></div><button class="pri go" type="button">Installer</button><button class="x" type="button" aria-label="Masquer">×</button>';
+    host.prepend(b);
+    b.querySelector('.go').onclick = () => N.install();
+    b.querySelector('.x').onclick = () => { b.remove(); try { localStorage.setItem('nard.installHide', '1') } catch (e) {} };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showInstall); else showInstall();
   /* ---------- sans configuration : jeu contre l'IA seulement ---------- */
   if (!cfg || !window.firebase){
     if (!(window.claude && window.claude.use)) window.claude = { use: async () => null };
